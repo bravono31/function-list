@@ -29,6 +29,7 @@ button:disabled { opacity: .6; }
 #told { min-height: 26px; padding-top: 6px; font-size: 14px; }
 #told.bad { color: var(--red); }
 #say { min-height: 26px; margin: 6px 0 0; color: var(--red); font-size: 14px; }
+#say.ok { color: inherit; }
 .wait form { visibility: hidden; }
 </style>
 </head>
@@ -57,8 +58,8 @@ button:disabled { opacity: .6; }
 </form>
 <script>
 {
-  const GATE = {"salt":"nnERNsC660tEdMtKC1hmTA==","rounds":600000,"iv":"jN35rD3Ws3t4mFrG","key":"5HE5/of7/GsZ0OAXAhVGJ0odQJJVC+LuC8UYW7PA5XC8mO5+uMYdX3hi72twKRpk","check":{"iv":"mTMf3yGDVKSH/AFk","data":"EzOTCDO0Nb4tGLAB5bAD0QMdsJaq0ydQKv+i0ZE="}}, MAIL = 'https://script.google.com/macros/s/AKfycbxr6GDwqhAQ8QgbheOxgCZTSqaCO8-WSjlnipYNQ-lNYZj9_-CF68g-BZfJrdGC5NK9/exec', ROOT = new URL('./', location.href).href;
-  const $ = q => document.querySelector(q), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), say = t => { $('#say').textContent = t; };
+  const GATE = {"salt":"Ar8pDnfAzCmVMAz0qffd3A==","rounds":600000,"iv":"JGb9oefCEd9fgAoz","key":"E2ZIlb7NnL8g/M5+oBDcHRq7APS7REmjVb8QJ+DeIYWw2VYl974siTsHVuXc20Jw","check":{"iv":"wvW9pUN0NRQSMe2X","data":"gYJI+gzWF4rd+GRRkAXRP1oYvcdPUYDJFlaSgw4="}}, MAIL = 'https://script.google.com/macros/s/AKfycbxr6GDwqhAQ8QgbheOxgCZTSqaCO8-WSjlnipYNQ-lNYZj9_-CF68g-BZfJrdGC5NK9/exec', ROOT = new URL('./', location.href).href;
+  const $ = q => document.querySelector(q), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), say = (t, ok) => { $('#say').textContent = t; $('#say').classList.toggle('ok', Boolean(ok)); };
   const store = (mode, run) => new Promise((ok, no) => {
     const r = indexedDB.open('function-list', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('key'); r.onerror = () => no(r.error);
@@ -118,7 +119,7 @@ button:disabled { opacity: .6; }
     b.disabled = true; tell('送信中…', false);
     const r = await post({ do: 'request', mail, name }).catch(() => ({ error: 'server' }));
     b.disabled = false;
-    if (r.ok) tell('受け付けた。メールを待つ（はじめての人は、承認のあとに届く）。届かないときは、迷惑メールも確かめる。', false);
+    if (r.ok) { tell('', false); turn(false); say('申請を受け付けた。メールで届いたパスワード（FL-…）を、ここに入れる。はじめての人には、承認のあとに届く。この画面は閉じてもよい。届かないときは、迷惑メールも確かめる。', true); }
     else tell(r.error === 'mail' ? 'メールアドレスを確かめる。' : r.error === 'busy' ? '今日の受け付けは終わった。明日もう一度申請する。' : TROUBLE, true);
   });
 }
