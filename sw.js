@@ -7,16 +7,18 @@ async function open(buf, key, path) {
   const out = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(1, 13), additionalData: new TextEncoder().encode(path) }, key, b.subarray(13));
   return b[0] ? new Response(new Blob([out]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : out;
 }
-const savedKey = () => new Promise((ok, no) => {
+/** 残してある鍵と期限 [ms]。期限の無いもの（管理者のパスワードで開いた端末）は Infinity（D527） */
+const saved = () => new Promise((ok, no) => {
   const r = indexedDB.open('function-list', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('key');
   r.onerror = () => no(r.error);
-  r.onsuccess = () => { const q = r.result.transaction('key').objectStore('key').get('content'); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => no(q.error); };
+  r.onsuccess = () => { const t = r.result.transaction('key'), s = t.objectStore('key'), k = s.get('content'), u = s.get('until'); t.oncomplete = () => { r.result.close(); ok({ key: k.result, until: u.result ?? Infinity }); }; t.onerror = () => no(t.error); };
 });
-let key = null;
+let own = null;
 
 async function answer(request, path) {
-  key ??= await savedKey();
+  if (!own?.key || Date.now() >= own.until) own = await saved();      // 切れていたら読み直す（入口で入れ直したものを拾う）
+  const key = Date.now() < own.until ? own.key : null;
   const page = path === '' || path.endsWith('/') ? `${path}page.enc` : null;
   if (!key) return fetch(request);
   const res = await fetch(new URL(page ?? path, self.registration.scope), page ? { cache: 'no-cache' } : undefined);
@@ -25,7 +27,7 @@ async function answer(request, path) {
     const body = await open(await res.arrayBuffer(), key, page ?? path);
     return new Response(body, { headers: { 'content-type': TYPE[page ? 'html' : path.split('.').pop()] ?? 'application/octet-stream' } });
   } catch {
-    key = null;                                   // 鍵が変わった。入口に戻る（入口が、合わない鍵を消す）
+    own = null;                                   // 鍵が変わった。入口に戻る（入口が、合わない鍵を消す）
     return page ? fetch(request) : Response.error();
   }
 }

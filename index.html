@@ -20,12 +20,20 @@ input { margin: 6px 0 0; padding: 0 14px; border: 1px solid var(--line); backgro
 button { margin-top: 8px; border: 0; background: var(--ink); color: var(--on); font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .6; }
 :focus-visible { outline: 3px solid light-dark(#0b57b0, #8cc8ff); outline-offset: 2px; }
+.alt { background: transparent; color: inherit; border: 1px solid var(--line); }
+[hidden] { display: none !important; }
+#ask h1 { margin-top: 0; }
+#ask label { margin-top: 12px; }
+#ask p { margin: 0; }
+#ask .small { margin-top: 12px; font-size: 13px; }
+#told { min-height: 26px; padding-top: 6px; font-size: 14px; }
+#told.bad { color: var(--red); }
 #say { min-height: 26px; margin: 6px 0 0; color: var(--red); font-size: 14px; }
 .wait form { visibility: hidden; }
 </style>
 </head>
 <body class="wait">
-<form>
+<form id="in" novalidate>
   <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%231f3a5c%22/%3E%3Cpath%20d%3D%22M30%209A23%2023%200%200%200%2030%2055V39.5A7.5%207.5%200%200%201%2030%2024.5z%22%20fill%3D%22%23ffffff%22/%3E%3Cpath%20d%3D%22M34%209A23%2023%200%200%201%2034%2055V39.5A7.5%207.5%200%200%200%2034%2024.5z%22%20fill%3D%22%2386a9cc%22/%3E%3Cpath%20d%3D%22M6.6%2045.5A27%2027%200%200%201%206.6%2018.5L17.0%2024.5A15%2015%200%200%200%2017.0%2039.5z%22%20fill%3D%22%23f08a24%22/%3E%3C/svg%3E" alt="">
   <h1>Function List</h1>
   <input name="user" autocomplete="username" value="function-list" hidden>
@@ -33,10 +41,23 @@ button:disabled { opacity: .6; }
   <input id="pw" type="password" autocomplete="current-password" aria-describedby="say">
   <p id="say" aria-live="polite"></p>
   <button>開く</button>
+  <button type="button" class="alt" id="toask">パスワードを申請する</button>
+</form>
+<form id="ask" novalidate hidden>
+  <h1>パスワードの申請</h1>
+  <p>承認されると、30 日使えるパスワードがメールで届く。承認済みの人が別の端末で開くときも、ここから。</p>
+  <label for="mail">メールアドレス</label>
+  <input id="mail" type="email" autocomplete="email" maxlength="120" aria-describedby="told">
+  <label for="who">名前</label>
+  <input id="who" autocomplete="name" maxlength="60" aria-describedby="told">
+  <p id="told" aria-live="polite"></p>
+  <button>申請する</button>
+  <button type="button" class="alt" id="back">戻る</button>
+  <p class="small">アドレスと名前は、承認とパスワードの送付だけに使い、期限が切れたら消す。</p>
 </form>
 <script>
 {
-  const GATE = {"salt":"cS2O+xByjPFM3mU4Sl8LTg==","rounds":600000,"iv":"iou4Nl2pNvcyvhLt","key":"W91jmY1hOSUCNpB2zCz3aR3BKYFhf29aP7AX/K/tA2tUBpfoitryTmDqu4okAHm5","check":{"iv":"Qq6iIOedlNwkZkFg","data":"zr1BaxeKSWJwTjvir3zI/hre3aemJN508Poy0d8="}}, ROOT = new URL('./', location.href).href;
+  const GATE = {"salt":"D6p+9QhDLkgPGNVuQGRfbQ==","rounds":600000,"iv":"g8bv0vOrsq6wvlLE","key":"nFJ/R8g1LWNb6Pw4TES+9UdX8ypPPytiYT1arEaDFv2FX+p7/wHs2plBD3auTeBA","check":{"iv":"/SKM+W0e6d/t0lcL","data":"/TevLnffzQ7WFL/v4k4a6o5YTW6P/sWWS9xGvTQ="}}, MAIL = '', ROOT = new URL('./', location.href).href;
   const $ = q => document.querySelector(q), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), say = t => { $('#say').textContent = t; };
   const store = (mode, run) => new Promise((ok, no) => {
     const r = indexedDB.open('function-list', 1);
@@ -56,22 +77,49 @@ button:disabled { opacity: .6; }
   (async () => {
     if (!navigator.serviceWorker) return show(FAIL);
     try {
-      const key = await store('readonly', s => s.get('content'));
-      if (key && await fits(key)) return await enter();
-      if (key) await store('readwrite', s => s.delete('content'));
-      show();
+      const key = await store('readonly', s => s.get('content')), until = await store('readonly', s => s.get('until')) ?? Infinity;
+      if (key && Date.now() < until && await fits(key)) return await enter();
+      if (key) await store('readwrite', s => s.clear());
+      show(Date.now() < until ? '' : 'パスワードの期限が切れた。もう一度申請する。');
     } catch { show(FAIL); }
   })();
-  $('form').addEventListener('submit', async e => {
-    e.preventDefault(); const pw = $('#pw').value.trim(); if (!pw) return say('パスワードを入れる。');
-    $('button').disabled = true; say('');
+  // 送信役（pages/mail.gs）に聞く。text/plain で送る（事前の問い合わせに、Apps Script が答えられないため）
+  const post = q => fetch(MAIL, { method: 'POST', body: JSON.stringify(q) }).then(r => r.json());
+  const TROUBLE = 'いまは送れない。時間をおいてもう一度試す。', ISSUED = /^FL(-[0-9A-Z]{4}){4}$/;
+  // 管理者のパスワードは、この場で内容の鍵を取り出す
+  const byAdmin = async pw => {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const wrap = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(GATE.salt), iterations: GATE.rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['unwrapKey']);
+    return crypto.subtle.unwrapKey('raw', bytes(GATE.key), wrap, { name: 'AES-GCM', iv: bytes(GATE.iv) }, 'AES-GCM', false, ['decrypt']).then(key => ({ key, until: Infinity }), () => null);
+  };
+  // メールで届いたパスワード（FL-…）は、送信役が鍵と期限を返す
+  const byMail = async word => {
+    const r = await post({ do: 'open', word }).catch(() => ({ error: 'server' }));
+    if (r.error) return r.error === 'word' ? null : r;
+    return { key: await crypto.subtle.importKey('raw', bytes(r.key), 'AES-GCM', false, ['decrypt']), until: r.until };
+  };
+  $('#in').addEventListener('submit', async e => {
+    e.preventDefault(); const pw = $('#pw').value.trim(), word = pw.toUpperCase(), b = $('#in button'); if (!pw) return say('パスワードを入れる。');
+    b.disabled = true; say('');
     try {
-      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-      const wrap = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(GATE.salt), iterations: GATE.rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['unwrapKey']);
-      const key = await crypto.subtle.unwrapKey('raw', bytes(GATE.key), wrap, { name: 'AES-GCM', iv: bytes(GATE.iv) }, 'AES-GCM', false, ['decrypt']).catch(() => null);
-      if (!key) { say('パスワードが違う。'); $('#pw').select(); return; }
-      await store('readwrite', s => s.put(key, 'content')); sessionStorage.removeItem('gate'); await enter();
-    } catch { say(FAIL); } finally { $('button').disabled = false; }
+      const got = MAIL && ISSUED.test(word) ? await byMail(word) : await byAdmin(pw);
+      if (got?.error) return say(TROUBLE);
+      if (!got || !await fits(got.key)) { say(ISSUED.test(word) ? 'パスワードが違うか、期限が切れている。' : 'パスワードが違う。'); $('#pw').select(); return; }
+      await store('readwrite', s => { s.put(got.until, 'until'); return s.put(got.key, 'content'); }); sessionStorage.removeItem('gate'); await enter();
+    } catch { say(FAIL); } finally { b.disabled = false; }
+  });
+  const turn = ask => { $('#in').hidden = ask; $('#ask').hidden = !ask; $(ask ? '#mail' : '#pw').focus(); };
+  $('#toask').hidden = !MAIL; $('#toask').addEventListener('click', () => turn(true)); $('#back').addEventListener('click', () => turn(false));
+  $('#ask').addEventListener('submit', async e => {
+    e.preventDefault(); const t = $('#told'), b = $('#ask button'), tell = (s, bad) => { t.textContent = s; t.classList.toggle('bad', bad); };
+    const mail = $('#mail').value.trim(), name = $('#who').value.trim();
+    if (!mail || !$('#mail').checkValidity()) { tell('メールアドレスを確かめる。', true); return $('#mail').focus(); }
+    if (!name) { tell('名前を入れる。', true); return $('#who').focus(); }
+    b.disabled = true; tell('送信中…', false);
+    const r = await post({ do: 'request', mail, name }).catch(() => ({ error: 'server' }));
+    b.disabled = false;
+    if (r.ok) tell('受け付けた。メールを待つ（はじめての人は、承認のあとに届く）。届かないときは、迷惑メールも確かめる。', false);
+    else tell(r.error === 'mail' ? 'メールアドレスを確かめる。' : r.error === 'busy' ? '今日の受け付けは終わった。明日もう一度申請する。' : TROUBLE, true);
   });
 }
 </script>
