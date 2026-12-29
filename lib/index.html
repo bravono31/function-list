@@ -57,7 +57,7 @@ button:disabled { opacity: .6; }
 </form>
 <script>
 {
-  const GATE = {"salt":"D6p+9QhDLkgPGNVuQGRfbQ==","rounds":600000,"iv":"g8bv0vOrsq6wvlLE","key":"nFJ/R8g1LWNb6Pw4TES+9UdX8ypPPytiYT1arEaDFv2FX+p7/wHs2plBD3auTeBA","check":{"iv":"/SKM+W0e6d/t0lcL","data":"/TevLnffzQ7WFL/v4k4a6o5YTW6P/sWWS9xGvTQ="}}, MAIL = '', ROOT = new URL('../', location.href).href;
+  const GATE = {"salt":"QuO2ShvwyEjf9sqUvPJiFg==","rounds":600000,"iv":"AHX09XBxFjnAXUyj","key":"6K1RkU7EVzZ/SrOLKOg12RlyeyGLSR6i7lkTkw3lO6pkmfWNZvM8MsCkDnELsTnf","check":{"iv":"TLwENzOQkOb1BkZG","data":"jlEyMkY64slyO3PtzwhShc2QnhdG7OrXW+Xu4cI="}}, MAIL = '', ROOT = new URL('../', location.href).href;
   const $ = q => document.querySelector(q), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), say = t => { $('#say').textContent = t; };
   const store = (mode, run) => new Promise((ok, no) => {
     const r = indexedDB.open('function-list', 1);
