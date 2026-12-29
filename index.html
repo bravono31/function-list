@@ -54,11 +54,11 @@ button:disabled { opacity: .6; }
   <p id="told" aria-live="polite"></p>
   <button>申請する</button>
   <button type="button" class="alt" id="back">戻る</button>
-  <p class="small">アドレスと名前は、承認とパスワードの送付だけに使い、期限が切れたら消す。</p>
+  <p class="small">アドレスと名前は、承認とパスワードの送付に使う。開いた日時・回数・見たページも記録する。どちらも、期限が切れて 90 日後に消す。</p>
 </form>
 <script>
 {
-  const GATE = {"salt":"Ar8pDnfAzCmVMAz0qffd3A==","rounds":600000,"iv":"JGb9oefCEd9fgAoz","key":"E2ZIlb7NnL8g/M5+oBDcHRq7APS7REmjVb8QJ+DeIYWw2VYl974siTsHVuXc20Jw","check":{"iv":"wvW9pUN0NRQSMe2X","data":"gYJI+gzWF4rd+GRRkAXRP1oYvcdPUYDJFlaSgw4="}}, MAIL = 'https://script.google.com/macros/s/AKfycbxr6GDwqhAQ8QgbheOxgCZTSqaCO8-WSjlnipYNQ-lNYZj9_-CF68g-BZfJrdGC5NK9/exec', ROOT = new URL('./', location.href).href;
+  const GATE = {"salt":"djShFQDRS3WtJw3sOWOxDA==","rounds":600000,"iv":"eMR1It0BW3ynBNF4","key":"rYh0hakc6DGofOiVwvcfxSdLjn+9ZKJedkZf5ybkULsHeplXiG21QG4JZYRbZXkh","check":{"iv":"NYOghFuYmez4KQEe","data":"12kCQNLOlrRALhwDJgqGWX7sHaQBHwjPen/Sd0U="}}, MAIL = 'https://script.google.com/macros/s/AKfycbxr6GDwqhAQ8QgbheOxgCZTSqaCO8-WSjlnipYNQ-lNYZj9_-CF68g-BZfJrdGC5NK9/exec', ROOT = new URL('./', location.href).href;
   const $ = q => document.querySelector(q), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), say = (t, ok) => { $('#say').textContent = t; $('#say').classList.toggle('ok', Boolean(ok)); };
   const store = (mode, run) => new Promise((ok, no) => {
     const r = indexedDB.open('function-list', 1);
@@ -97,7 +97,7 @@ button:disabled { opacity: .6; }
   const byMail = async word => {
     const r = await post({ do: 'open', word }).catch(() => ({ error: 'server' }));
     if (r.error) return r.error === 'word' ? null : r;
-    return { key: await crypto.subtle.importKey('raw', bytes(r.key), 'AES-GCM', false, ['decrypt']), until: r.until };
+    return { key: await crypto.subtle.importKey('raw', bytes(r.key), 'AES-GCM', false, ['decrypt']), until: r.until, id: r.id };
   };
   $('#in').addEventListener('submit', async e => {
     e.preventDefault(); const pw = $('#pw').value.trim(), word = pw.toUpperCase(), b = $('#in button'); if (!pw) return say('パスワードを入れる。');
@@ -106,7 +106,7 @@ button:disabled { opacity: .6; }
       const got = MAIL && ISSUED.test(word) ? await byMail(word) : await byAdmin(pw);
       if (got?.error) return say(TROUBLE);
       if (!got || !await fits(got.key)) { say(ISSUED.test(word) ? 'パスワードが違うか、期限が切れている。' : 'パスワードが違う。'); $('#pw').select(); return; }
-      await store('readwrite', s => { s.put(got.until, 'until'); return s.put(got.key, 'content'); }); sessionStorage.removeItem('gate'); await enter();
+      await store('readwrite', s => { s.clear(); s.put(got.until, 'until'); if (got.id) s.put(got.id, 'visit'); return s.put(got.key, 'content'); }); sessionStorage.removeItem('gate'); await enter();
     } catch { say(FAIL); } finally { b.disabled = false; }
   });
   const turn = ask => { $('#in').hidden = ask; $('#ask').hidden = !ask; $(ask ? '#mail' : '#pw').focus(); };
