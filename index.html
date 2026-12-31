@@ -58,7 +58,7 @@ button:disabled { opacity: .6; }
 </form>
 <script>
 {
-  const GATE = {"salt":"Lk1L3dETa1O6wuPAfLUw/A==","rounds":600000,"iv":"LH4frQvtZoDMSaQI","key":"RoQe0czaSOMnXPqVPpS37900i2JTPCSC01RYTAY5WL3d8oBOd12UVfjUXVboYSD8","check":{"iv":"Pq2xVBpNiu5MSZwR","data":"ipRwmHSfaUrC3vB2CFNgYIVcbJdF09TP6MgSbCk="}}, MAIL = 'https://script.google.com/macros/s/AKfycbxr6GDwqhAQ8QgbheOxgCZTSqaCO8-WSjlnipYNQ-lNYZj9_-CF68g-BZfJrdGC5NK9/exec', ROOT = new URL('./', location.href).href;
+  const GATE = {"salt":"OFFMMUNs4jJA0v8f/OjT2g==","rounds":600000,"iv":"ipmtrfYqccL6XEFk","key":"X16kp+t9CfqcQRVir6Vv9zaPaI+oTahHWPpIbjxlEQtpfisIQsBEz9G1hwhhmxGW","check":{"iv":"vktkQC1Wifv8aAcp","data":"W8HuSqCdWIPZLRViKxRx7evoWl1hJCElLr8iFJQ="}}, MAIL = 'https://script.google.com/macros/s/AKfycbxr6GDwqhAQ8QgbheOxgCZTSqaCO8-WSjlnipYNQ-lNYZj9_-CF68g-BZfJrdGC5NK9/exec', ROOT = new URL('./', location.href).href;
   const $ = q => document.querySelector(q), bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), say = (t, ok) => { $('#say').textContent = t; $('#say').classList.toggle('ok', Boolean(ok)); };
   const store = (mode, run) => new Promise((ok, no) => {
     const r = indexedDB.open('function-list', 1);
